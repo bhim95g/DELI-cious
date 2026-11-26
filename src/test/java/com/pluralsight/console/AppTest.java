@@ -1,4 +1,4 @@
-package com.pluralsight;
+package com.pluralsight.console;
 
 import org.junit.jupiter.api.Test;
 

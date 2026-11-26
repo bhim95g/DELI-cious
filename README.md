@@ -1,19 +1,70 @@
 # DELI-cious
 
-A sandwich shop ordering app. Customers build custom sandwiches (size, bread, toasting, meats, cheeses and toppings), add drinks and chips, check out, and get a saved receipt.
+A sandwich shop ordering system. Customers build custom sandwiches (size, bread, toasting, meats, cheeses and toppings), add drinks and chips, and place orders.
 
-This is currently a Java console app. The pricing and ordering logic is written to be reused as the backend of the upcoming DELI-cious website.
+It has two front ends that share the same pricing and ordering code:
 
-## Run it
+- **Web API** (Spring Boot + MySQL): the backend for the upcoming DELI-cious website.
+- **Console app**: the original text-menu version.
 
-Requires Java 17+ and Maven.
+## Set up the database
+
+1. Open MySQL Workbench and connect to your local MySQL server.
+2. Open `database/create_database.sql` and run the whole file (⚡ button).
+
+This creates the `delicious` database with the full menu. Running it again resets everything, including saved orders.
+
+The app connects as `root` with password `yearup`. If your password is different, change `spring.datasource.password` in `src/main/resources/application.properties`, or set a `DB_PASSWORD` environment variable.
+
+## Run the web API
+
+Run `DeliciousApplication` from IntelliJ, or:
 
 ```bash
-mvn package
-java -jar target/DELI-cious-1.1-SNAPSHOT.jar
+mvn spring-boot:run
 ```
 
-Receipts are saved to a `receipts/` folder in the directory you run from.
+The API starts at http://localhost:8080
+
+## API
+
+| Method | URL | What it does |
+|---|---|---|
+| GET | `/menu` | Full menu with prices |
+| POST | `/orders/quote` | Prices an order without saving it (for live totals) |
+| POST | `/orders` | Places and saves an order (returns `201 Created`) |
+| GET | `/orders/{id}` | One saved order |
+| GET | `/orders?limit=20` | Newest orders first |
+
+Example order body for `POST /orders` (and `/orders/quote`, where `customerName` is optional):
+
+```json
+{
+  "customerName": "Bhim",
+  "sandwiches": [
+    {
+      "size": 8,
+      "bread": "wheat",
+      "toasted": true,
+      "toppings": [
+        { "name": "turkey", "quantity": 2 },
+        { "name": "swiss" },
+        { "name": "lettuce" }
+      ]
+    }
+  ],
+  "drinks": [ { "size": "large", "flavor": "Coke" } ],
+  "chips": [ { "flavor": "BBQ" } ]
+}
+```
+
+That order costs **$16.00**. Topping `quantity` defaults to 1. Anything not on the menu returns `400 Bad Request` with a message such as `{"error": "Not on the menu: caviar"}`.
+
+Prices always come from the database, never from the request. Each saved order stores the prices that were charged, so changing the menu later doesn't change old orders.
+
+## Run the console app
+
+Run `com.pluralsight.console.App` from IntelliJ. It uses the standard menu built into the code and doesn't need the database. Receipts are saved to a `receipts/` folder.
 
 ## Run the tests
 
@@ -21,34 +72,27 @@ Receipts are saved to a `receipts/` folder in the directory you run from.
 mvn test
 ```
 
-## Menu and pricing
+The tests don't need MySQL.
 
-| | 4" | 8" | 12" |
-|---|---|---|---|
-| Sandwich base | $5.50 | $7.00 | $8.50 |
-| Meat (first serving) | $1.00 | $2.00 | $3.00 |
-| Each extra meat serving | $0.50 | $1.00 | $1.50 |
-| Cheese (first serving) | $0.75 | $1.50 | $2.25 |
-| Each extra cheese serving | $0.30 | $0.60 | $0.90 |
+## Changing the menu
 
-- **Breads:** white, wheat, rye, wrap
-- **Meats:** steak, ham, salami, roast beef, chicken, bacon, turkey
-- **Cheeses:** american, provolone, cheddar, swiss
-- **Regular toppings (free):** lettuce, tomato, onion, pickles, peppers, cucumber, spinach
-- **Drinks:** small $2.00, medium $2.50, large $3.00 (Coke, Sprite, Water, Lemonade, Iced Tea)
-- **Chips:** $1.50 (BBQ, Sour Cream, Jalapeño, Regular, Cheddar)
+Edit the menu tables in MySQL. For example:
 
-All prices live in `SandwichSize`, `DrinkSize` and `Chips`. All menu items live in `Menu`.
+```sql
+UPDATE sandwich_sizes SET base_price = 7.50 WHERE inches = 8;          -- new price
+INSERT INTO toppings (name, category) VALUES ('avocado', 'REGULAR');   -- new topping
+UPDATE toppings SET active = FALSE WHERE name = 'salami';              -- hide an item
+```
+
+Restart isn't needed; the menu is read fresh for each request.
 
 ## Project structure
 
-| Class | Purpose |
+| Package | Purpose |
 |---|---|
-| `App` | Console menus and input handling |
-| `Menu` | Everything that can be ordered |
-| `Sandwich`, `Topping` | Sandwich building and pricing |
-| `Drink`, `Chips` | Sides |
-| `Order` | Items in an order and the total |
-| `Receipt` | Formats and saves receipts |
-| `SandwichSize`, `BreadType`, `DrinkSize`, `ToppingCategory` | Fixed choices and their prices |
-| `Money` | Price formatting |
+| `models` | Menu, sandwiches, toppings, drinks, chips, orders and all pricing |
+| `services` | `OrderService`: turns a request into a priced order |
+| `controllers` | REST endpoints |
+| `data`, `data.mysql` | DAOs that read the menu and save orders in MySQL |
+| `dto` | JSON request and response shapes |
+| `console` | The console app and receipts |

@@ -1,4 +1,6 @@
-package com.pluralsight;
+package com.pluralsight.console;
+
+import com.pluralsight.models.Order;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

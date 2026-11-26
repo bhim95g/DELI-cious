@@ -1,4 +1,4 @@
-package com.pluralsight;
+package com.pluralsight.models;
 
 public enum ToppingCategory {
     REGULAR, MEAT, CHEESE;

@@ -1,26 +1,32 @@
-package com.pluralsight;
+package com.pluralsight.models;
 
-/** A topping on a sandwich. Only toppings on the {@link Menu} can be created. */
+import java.util.Objects;
+
+/** A topping on a sandwich. Create toppings through {@link Menu#topping} so only menu items are allowed. */
 public class Topping {
+    public static final int MAX_SERVINGS = 10;
+
     private final String name;
     private final ToppingCategory category;
     private int quantity;
 
-    public Topping(String name, int quantity) {
-        this.category = Menu.categoryOf(name)
-                .orElseThrow(() -> new IllegalArgumentException("Not on the menu: " + name));
+    public Topping(String name, ToppingCategory category, int quantity) {
+        this.name = Menu.normalize(Objects.requireNonNull(name, "name"));
+        this.category = Objects.requireNonNull(category, "category");
+        checkQuantity(category, quantity);
+        this.quantity = quantity;
+    }
+
+    private static void checkQuantity(ToppingCategory category, int quantity) {
         if (quantity < 1) {
             throw new IllegalArgumentException("Quantity must be at least 1");
+        }
+        if (quantity > MAX_SERVINGS) {
+            throw new IllegalArgumentException("At most " + MAX_SERVINGS + " servings of a topping");
         }
         if (category == ToppingCategory.REGULAR && quantity != 1) {
             throw new IllegalArgumentException("Regular toppings come in one serving");
         }
-        this.name = Menu.normalize(name);
-        this.quantity = quantity;
-    }
-
-    public Topping(String name) {
-        this(name, 1);
     }
 
     public String getName() { return name; }
@@ -29,8 +35,7 @@ public class Topping {
     public int getQuantity() { return quantity; }
 
     void addServings(int extra) {
-        if (extra < 1) throw new IllegalArgumentException("Must add at least 1 serving");
-        if (!isPremium()) throw new IllegalArgumentException("Regular toppings come in one serving");
+        checkQuantity(category, quantity + extra);
         quantity += extra;
     }
 

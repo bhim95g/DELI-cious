@@ -1,4 +1,4 @@
-package com.pluralsight;
+package com.pluralsight.models;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -8,11 +8,12 @@ import java.util.Objects;
 
 public class Sandwich {
     private final SandwichSize size;
-    private final BreadType bread;
+    private final String bread;
     private final boolean toasted;
     private final List<Topping> toppings = new ArrayList<>();
 
-    public Sandwich(SandwichSize size, BreadType bread, boolean toasted) {
+    /** Use {@link Menu#size} and {@link Menu#bread} to get a valid size and bread. */
+    public Sandwich(SandwichSize size, String bread, boolean toasted) {
         this.size = Objects.requireNonNull(size, "size");
         this.bread = Objects.requireNonNull(bread, "bread");
         this.toasted = toasted;
@@ -35,12 +36,12 @@ public class Sandwich {
     }
 
     public SandwichSize getSize() { return size; }
-    public BreadType getBread() { return bread; }
+    public String getBread() { return bread; }
     public boolean isToasted() { return toasted; }
     public List<Topping> getToppings() { return Collections.unmodifiableList(toppings); }
 
     public BigDecimal getPrice() {
-        BigDecimal price = size.getBasePrice();
+        BigDecimal price = size.basePrice();
         for (Topping topping : toppings) {
             price = price.add(priceOf(topping));
         }
@@ -48,17 +49,17 @@ public class Sandwich {
     }
 
     /** Price of one topping on this sandwich: first serving plus any extra servings. */
-    BigDecimal priceOf(Topping topping) {
+    public BigDecimal priceOf(Topping topping) {
         BigDecimal first;
         BigDecimal extra;
         switch (topping.getCategory()) {
             case MEAT -> {
-                first = size.getMeatPrice();
-                extra = size.getExtraMeatPrice();
+                first = size.meatPrice();
+                extra = size.extraMeatPrice();
             }
             case CHEESE -> {
-                first = size.getCheesePrice();
-                extra = size.getExtraCheesePrice();
+                first = size.cheesePrice();
+                extra = size.extraCheesePrice();
             }
             default -> {
                 return BigDecimal.ZERO;

@@ -1,4 +1,7 @@
-package com.pluralsight;
+package com.pluralsight.console;
+
+import com.pluralsight.models.Menu;
+import com.pluralsight.models.Order;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +17,7 @@ class ReceiptTest {
 
     private static Order sampleOrder() {
         Order order = new Order();
-        order.addChips(new Chips("Regular"));
+        order.addChips(Menu.standard().chips("Regular"));
         return order;
     }
 

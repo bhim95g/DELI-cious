@@ -1,4 +1,15 @@
-package com.pluralsight;
+package com.pluralsight.console;
+
+import com.pluralsight.models.Chips;
+import com.pluralsight.models.Drink;
+import com.pluralsight.models.DrinkSize;
+import com.pluralsight.models.Menu;
+import com.pluralsight.models.Money;
+import com.pluralsight.models.Order;
+import com.pluralsight.models.Sandwich;
+import com.pluralsight.models.SandwichSize;
+import com.pluralsight.models.Topping;
+import com.pluralsight.models.ToppingCategory;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -13,13 +24,17 @@ import java.util.Scanner;
  * Every prompt re-asks on bad input instead of crashing, and every choice comes from the {@link Menu}.
  */
 public class App {
-    static final int MAX_SERVINGS = 10;
-
+    private final Menu menu;
     private final Scanner in;
     private final PrintStream out;
     private final Receipt receipt;
 
     public App(Scanner in, PrintStream out, Receipt receipt) {
+        this(Menu.standard(), in, out, receipt);
+    }
+
+    public App(Menu menu, Scanner in, PrintStream out, Receipt receipt) {
+        this.menu = menu;
         this.in = in;
         this.out = out;
         this.receipt = receipt;
@@ -30,7 +45,9 @@ public class App {
     }
 
     /** Signals that input ran out (e.g. Ctrl+D), so the app can exit cleanly. */
-    private static class InputClosed extends RuntimeException { }
+    private static class InputClosed extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
 
     public void run() {
         try {
@@ -73,7 +90,7 @@ public class App {
                     out.println("Added: " + drink);
                 }
                 case 3 -> {
-                    Chips chips = new Chips(readChoice("Choose chips:", Menu.chipFlavors()));
+                    Chips chips = menu.chips(readChoice("Choose chips:", menu.getChipFlavors()));
                     order.addChips(chips);
                     out.println("Added: " + chips);
                 }
@@ -92,33 +109,31 @@ public class App {
     }
 
     Sandwich buildSandwich() {
+        List<SandwichSize> sizeOptions = menu.getSizes();
         List<String> sizes = new ArrayList<>();
-        for (SandwichSize s : SandwichSize.values()) {
-            sizes.add(s + " (" + Money.format(s.getBasePrice()) + ")");
+        for (SandwichSize s : sizeOptions) {
+            sizes.add(s + " (" + Money.format(s.basePrice()) + ")");
         }
-        SandwichSize size = SandwichSize.values()[readIndex("Choose a size:", sizes)];
+        SandwichSize size = sizeOptions.get(readIndex("Choose a size:", sizes));
 
-        List<String> breads = new ArrayList<>();
-        for (BreadType b : BreadType.values()) breads.add(b.displayName());
-        BreadType bread = BreadType.values()[readIndex("Choose bread:", breads)];
-
+        String bread = readChoice("Choose bread:", menu.getBreads());
         boolean toasted = readYesNo("Toasted? (yes/no): ");
         Sandwich sandwich = new Sandwich(size, bread, toasted);
 
-        addPremium(sandwich, ToppingCategory.MEAT, "meat", size.getMeatPrice(), size.getExtraMeatPrice());
-        addPremium(sandwich, ToppingCategory.CHEESE, "cheese", size.getCheesePrice(), size.getExtraCheesePrice());
+        addPremium(sandwich, ToppingCategory.MEAT, "meat", size.meatPrice(), size.extraMeatPrice());
+        addPremium(sandwich, ToppingCategory.CHEESE, "cheese", size.cheesePrice(), size.extraCheesePrice());
 
         for (String name : readMultiChoice(
                 "Regular toppings (free). Enter numbers or names separated by commas, or press Enter for none:",
-                Menu.toppings(ToppingCategory.REGULAR))) {
-            sandwich.addTopping(new Topping(name));
+                menu.toppings(ToppingCategory.REGULAR))) {
+            sandwich.addTopping(menu.topping(name));
         }
         return sandwich;
     }
 
     private void addPremium(Sandwich sandwich, ToppingCategory category, String label,
                             BigDecimal first, BigDecimal extra) {
-        List<String> options = Menu.toppings(category);
+        List<String> options = menu.toppings(category);
         while (true) {
             out.println();
             out.println("Add " + label + "? " + Money.format(first) + " first serving, "
@@ -130,17 +145,25 @@ public class App {
             int pick = readInt("Select: ", 0, options.size());
             if (pick == 0) return;
             String name = options.get(pick - 1);
-            int servings = readInt("How many servings of " + name + "? (1-" + MAX_SERVINGS + "): ", 1, MAX_SERVINGS);
-            sandwich.addTopping(new Topping(name, servings));
+            int already = sandwich.getToppings().stream()
+                    .filter(t -> t.getName().equals(name)).mapToInt(Topping::getQuantity).sum();
+            int max = Topping.MAX_SERVINGS - already;
+            if (max < 1) {
+                out.println("You already have the maximum " + Topping.MAX_SERVINGS + " servings of " + name + ".");
+                continue;
+            }
+            int servings = readInt("How many servings of " + name + "? (1-" + max + "): ", 1, max);
+            sandwich.addTopping(menu.topping(name, servings));
         }
     }
 
     Drink buildDrink() {
+        List<DrinkSize> sizeOptions = menu.getDrinkSizes();
         List<String> sizes = new ArrayList<>();
-        for (DrinkSize d : DrinkSize.values()) sizes.add(d + " (" + Money.format(d.getPrice()) + ")");
-        DrinkSize size = DrinkSize.values()[readIndex("Choose a drink size:", sizes)];
-        String flavor = readChoice("Choose a drink:", Menu.drinkFlavors());
-        return new Drink(size, flavor);
+        for (DrinkSize d : sizeOptions) sizes.add(d + " (" + Money.format(d.price()) + ")");
+        DrinkSize size = sizeOptions.get(readIndex("Choose a drink size:", sizes));
+        String flavor = readChoice("Choose a drink:", menu.getDrinkFlavors());
+        return menu.drink(size.name(), flavor);
     }
 
     /** Returns true when the order is finished, false to go back and keep editing. */
