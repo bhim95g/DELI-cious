@@ -1,54 +1,49 @@
 package com.pluralsight;
 
-import java.util.List;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class Order {
-    private List<Sandwich> sandwiches = new ArrayList<>();
-    private List<Drinks> drinks = new ArrayList<>();
-    private List<Chips> chips = new ArrayList<>();
+    private final List<Sandwich> sandwiches = new ArrayList<>();
+    private final List<Drink> drinks = new ArrayList<>();
+    private final List<Chips> chips = new ArrayList<>();
 
-    public void addSandwich(Sandwich sandwich) {
-        sandwiches.add(sandwich);
+    public void addSandwich(Sandwich sandwich) { sandwiches.add(sandwich); }
+    public void addDrink(Drink drink) { drinks.add(drink); }
+    public void addChips(Chips chip) { chips.add(chip); }
+
+    public List<Sandwich> getSandwiches() { return Collections.unmodifiableList(sandwiches); }
+    public List<Drink> getDrinks() { return Collections.unmodifiableList(drinks); }
+    public List<Chips> getChips() { return Collections.unmodifiableList(chips); }
+
+    public boolean isEmpty() {
+        return sandwiches.isEmpty() && drinks.isEmpty() && chips.isEmpty();
     }
-    public void addDrink(Drinks drink1) {
-        drinks.add(drink1);
-    }
-    public void addChips(Chips chips1) {
-        chips.add(chips1);
+
+    public int itemCount() {
+        return sandwiches.size() + drinks.size() + chips.size();
     }
 
-    //Calculate the total price of the order
-    public double calculateTotal() {
-        double total = 0.0;
-
-        //adding up price of the sandwich
-        for (Sandwich sandwich : sandwiches) {
-            total += sandwich.calculatePrice();
-        }
-        //adding price of the drinks
-        for (Drinks drinks1 : drinks) {
-            total += drinks1.getPrice();
-        }
-        //adding prices of the chips
-        for (Chips chips1 : chips) {
-            total += chips1.getPrice();
-        }
-
-            return total;
-        }
+    public BigDecimal getTotal() {
+        BigDecimal total = BigDecimal.ZERO;
+        for (Sandwich s : sandwiches) total = total.add(s.getPrice());
+        for (Drink d : drinks) total = total.add(d.getPrice());
+        for (Chips c : chips) total = total.add(c.getPrice());
+        return total;
+    }
 
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
         sb.append("----- Order Summary -----\n");
-        for (Sandwich s : sandwiches) sb.append(s.toString()).append("\n");
-        for (Drinks d : drinks) sb.append(d.toString()).append("\n");
-        for (Chips c : chips) sb.append(c.toString()).append("\n");
-        sb.append("--------------------------\n");
-        sb.append("Total: $").append(String.format("%.2f", calculateTotal())).append("\n");
+        if (isEmpty()) sb.append("(no items yet)\n");
+        for (Sandwich s : sandwiches) sb.append(s).append("\n");
+        for (Drink d : drinks) sb.append(d).append("\n");
+        for (Chips c : chips) sb.append(c).append("\n");
+        sb.append("-------------------------\n");
+        sb.append("Total: ").append(Money.format(getTotal())).append("\n");
         return sb.toString();
     }
-
-
 }

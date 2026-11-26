@@ -36,3 +36,9 @@ build/
 
 ### Mac OS ###
 .DS_Store
+### IntelliJ (whole folder) and build output ###
+.idea/
+out/
+
+### Generated receipts ###
+receipts/

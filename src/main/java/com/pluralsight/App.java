@@ -1,223 +1,257 @@
 package com.pluralsight;
 
-import java.util.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.io.*;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
 
+/**
+ * Console front end for DELI-cious.
+ * Every prompt re-asks on bad input instead of crashing, and every choice comes from the {@link Menu}.
+ */
 public class App {
+    static final int MAX_SERVINGS = 10;
 
-    private Scanner scanner = new Scanner(System.in);
-    private Order currentOrder;
-    private boolean isRunning = true;
+    private final Scanner in;
+    private final PrintStream out;
+    private final Receipt receipt;
+
+    public App(Scanner in, PrintStream out, Receipt receipt) {
+        this.in = in;
+        this.out = out;
+        this.receipt = receipt;
+    }
 
     public static void main(String[] args) {
-        new App().run();
+        new App(new Scanner(System.in), System.out, new Receipt(Path.of("receipts"))).run();
     }
+
+    /** Signals that input ran out (e.g. Ctrl+D), so the app can exit cleanly. */
+    private static class InputClosed extends RuntimeException { }
 
     public void run() {
-        while (isRunning) {
-            showHomeMenu();
-        }
-        scanner.close(); // Close scanner when done
-    }
-
-    private void showHomeMenu() {
-        System.out.println("======Welcome to DELI-cious======");
-        System.out.println("1) New Order");
-        System.out.println("0) Exit");
-        System.out.print("Please select an option: ");
-        int choice = scanner.nextInt();
-
-        switch (choice) {
-            case 1:
-                startNewOrder();
-                break;
-            case 0:
-                isRunning = false; // Exit program
-                System.out.println("Thank you! Goodbye.");
-                break;
-            default:
-                System.out.println("Invalid choice. Try again.");
-        }
-    }
-
-    private void startNewOrder() {
-        currentOrder = new Order(); // Create a new order object
-        showOrderMenu();
-    }
-
-    // Implement the order menu here
-    private void showOrderMenu() {
-        boolean orderInProgress = true;
-        while (orderInProgress) {
-            System.out.println("\nOrder Menu: ");
-            System.out.println("1) Add Sandwich");
-            System.out.println("2) Add Drink");
-            System.out.println("3) Add Chips");
-            System.out.println("4) Checkout");
-            System.out.println("0) Cancel Order");
-            System.out.print("Select an option: ");
-            int choice = scanner.nextInt();
-            scanner.nextLine(); //Adding a blank line
-
-            switch (choice) {
-                case 1:
-                    Sandwich sandwich = buildSandwich(scanner);
-                    currentOrder.addSandwich(sandwich);
-                    break;
-                case 2:
-                    addDrink();
-                    break;
-                case 3:
-                    addChips();
-                    break;
-                case 4:
-                    checkout();
-                    orderInProgress = false; // End order
-                    break;
-                case 0:
-                    currentOrder = null; // Cancel order
-                    orderInProgress = false;
-                    break;
-                default:
-                    System.out.println("Invalid choice, try again.");
-            }
-        }
-    }
-
-    //Building a sandwich
-    public static Sandwich buildSandwich(Scanner scanner) {
-        // 1. Select sandwich size
-        System.out.println("Choose sandwich size (4 / 8 / 12): ");
-        int size = Integer.parseInt(scanner.nextLine()); // read user input and convert to integer
-
-        // 2. Select bread type
-        System.out.println("Choose bread type (white, wheat, rye, wrap): ");
-        String bread = scanner.nextLine(); // read bread type
-
-        // 3. Toasted or not
-        System.out.println("Would you like it toasted? (yes/no): ");
-        boolean toasted = scanner.nextLine().equalsIgnoreCase("yes"); // convert answer to true or false
-
-        // 4. Build toppings list (regular + premium)
-        List<Topping> toppings = new ArrayList<>();
-
-        // 4a. Regular toppings (free)
-        System.out.println("Add regular toppings (lettuce, tomato, etc). Type 'done' to finish:");
-        while (true) {
-            System.out.print("Enter topping: ");
-            String toppingName = scanner.nextLine();
-            if (toppingName.equalsIgnoreCase("done")) break;
-
-            // Always 1 serving for regular and not premium
-            toppings.add(new Topping(toppingName, false, 1));
-        }
-
-        // 4b. Premium toppings (meats, cheeses)
-        System.out.println("Add premium toppings (meat, cheese, etc). Type 'done' to finish:");
-        while (true) {
-            System.out.print("Enter premium topping: ");
-            String toppingName = scanner.nextLine();
-            if (toppingName.equalsIgnoreCase("done")) break;
-
-            System.out.print("How many servings of " + toppingName + "? ");
-            int quantity = Integer.parseInt(scanner.nextLine());
-
-            toppings.add(new Topping(toppingName, true, 1)); // mark as premium
-        }
-
-        return new Sandwich(size, bread, toppings, toasted);
-    }
-
-    private void addDrink() {
-        System.out.println("Adding a drink...");
-
-        // 1. Ask for drink size
-        System.out.println("Choose a drink size (small / medium / large): ");
-        String size = scanner.nextLine().trim().toLowerCase(); // read and sanitize input
-
         try {
-            // 2. Create the drink object using user input
-            Drinks drink = new Drinks(size);
-
-            // 3. Add it to the current order
-            currentOrder.addDrink(drink); // make sure your Order class has this method
-
-            // 4. Confirm to user
-            System.out.println("Drink added: " + drink.toString());
-        } catch (IllegalArgumentException e) {
-            System.out.println("Invalid size. Please try again");
-        }
-    }
-
-        private void addChips () {
-            System.out.println("Adding chips to your order...");
-
-            // 1. Ask user for chip flavor
-            System.out.println("Enter chip flavor (e.g., BBQ, Sour Cream, Jalapeño, Regular): ");
-            String flavor = scanner.nextLine().trim(); // read and clean up input
-
-            // 2. Create a Chips object
-            Chips chips = new Chips(flavor);
-
-            // 3. Add the chips to the current order
-            currentOrder.addChips(chips); // make sure 'order' is the current Order object
-
-            // 4. Confirm to the user
-            System.out.println("Chips added: " + chips.toString());
-        }
-
-
-        private void checkout () {
-            System.out.println("===== Checkout =====");
-
-            // 1. Show the order summary
-            System.out.println(currentOrder.toString()); // prints sandwiches, drinks, chips, total
-
-            // 2. Ask for confirmation
-            System.out.println("Would you like to confirm your order? (yes/no): ");
-            String input = scanner.nextLine();
-
-            // 3. If confirmed
-            if (input.equalsIgnoreCase("yes")) {
-                Receipt receipt = new Receipt();
-                receipt.printReceipt(currentOrder);
-
-                System.out.println("Thank you! Your order has been placed.");
-                currentOrder = null; // clear the current order
-            } else {
-                System.out.println("Order canceled. Returning to main menu.");
-            }
-        }
-        private void saveReceipt () {
-            try {
-                // 1. Create the "receipts" folder if it doesn't already exist
-                File folder = new File("receipts");
-                if (!folder.exists()) {
-                    folder.mkdir(); // make the folder
+            boolean running = true;
+            while (running) {
+                out.println();
+                out.println("====== Welcome to DELI-cious ======");
+                out.println("1) New Order");
+                out.println("0) Exit");
+                switch (readInt("Please select an option: ", 0, 1)) {
+                    case 1 -> orderMenu(new Order());
+                    case 0 -> running = false;
+                    default -> { }
                 }
+            }
+        } catch (InputClosed e) {
+            // fall through to goodbye
+        }
+        out.println("Thank you! Goodbye.");
+    }
 
-                // 2. Generate the filename based on current date and time
-                LocalDateTime now = LocalDateTime.now(); // current date/time
-                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"); // format
-                String fileName = now.format(formatter) + ".txt"; // example: 20250527-154830.txt
-
-                // 3. Create the file inside the "receipts" folder
-                File file = new File(folder, fileName);
-
-                // 4. Write the order details into the file
-                FileWriter writer = new FileWriter(file);
-                writer.write(currentOrder.toString()); // order summary includes sandwiches, drinks, chips, and total
-                writer.close();
-
-                System.out.println("Receipt saved as: receipts/" + fileName); // let the user know
-
-            } catch (IOException e) {
-                System.out.println("Failed to save receipt: " + e.getMessage());
+    private void orderMenu(Order order) {
+        while (true) {
+            out.println();
+            out.println("Order Menu (" + order.itemCount() + " items, " + Money.format(order.getTotal()) + ")");
+            out.println("1) Add Sandwich");
+            out.println("2) Add Drink");
+            out.println("3) Add Chips");
+            out.println("4) Checkout");
+            out.println("0) Cancel Order");
+            switch (readInt("Select an option: ", 0, 4)) {
+                case 1 -> {
+                    Sandwich sandwich = buildSandwich();
+                    order.addSandwich(sandwich);
+                    out.println("Added: " + sandwich);
+                }
+                case 2 -> {
+                    Drink drink = buildDrink();
+                    order.addDrink(drink);
+                    out.println("Added: " + drink);
+                }
+                case 3 -> {
+                    Chips chips = new Chips(readChoice("Choose chips:", Menu.chipFlavors()));
+                    order.addChips(chips);
+                    out.println("Added: " + chips);
+                }
+                case 4 -> {
+                    if (checkout(order)) return;
+                }
+                case 0 -> {
+                    if (order.isEmpty() || readYesNo("Cancel this order and lose all items? (yes/no): ")) {
+                        out.println("Order canceled.");
+                        return;
+                    }
+                }
+                default -> { }
             }
         }
     }
 
+    Sandwich buildSandwich() {
+        List<String> sizes = new ArrayList<>();
+        for (SandwichSize s : SandwichSize.values()) {
+            sizes.add(s + " (" + Money.format(s.getBasePrice()) + ")");
+        }
+        SandwichSize size = SandwichSize.values()[readIndex("Choose a size:", sizes)];
 
+        List<String> breads = new ArrayList<>();
+        for (BreadType b : BreadType.values()) breads.add(b.displayName());
+        BreadType bread = BreadType.values()[readIndex("Choose bread:", breads)];
 
+        boolean toasted = readYesNo("Toasted? (yes/no): ");
+        Sandwich sandwich = new Sandwich(size, bread, toasted);
+
+        addPremium(sandwich, ToppingCategory.MEAT, "meat", size.getMeatPrice(), size.getExtraMeatPrice());
+        addPremium(sandwich, ToppingCategory.CHEESE, "cheese", size.getCheesePrice(), size.getExtraCheesePrice());
+
+        for (String name : readMultiChoice(
+                "Regular toppings (free). Enter numbers or names separated by commas, or press Enter for none:",
+                Menu.toppings(ToppingCategory.REGULAR))) {
+            sandwich.addTopping(new Topping(name));
+        }
+        return sandwich;
+    }
+
+    private void addPremium(Sandwich sandwich, ToppingCategory category, String label,
+                            BigDecimal first, BigDecimal extra) {
+        List<String> options = Menu.toppings(category);
+        while (true) {
+            out.println();
+            out.println("Add " + label + "? " + Money.format(first) + " first serving, "
+                    + Money.format(extra) + " each extra serving.");
+            for (int i = 0; i < options.size(); i++) {
+                out.println((i + 1) + ") " + options.get(i));
+            }
+            out.println("0) Done with " + label);
+            int pick = readInt("Select: ", 0, options.size());
+            if (pick == 0) return;
+            String name = options.get(pick - 1);
+            int servings = readInt("How many servings of " + name + "? (1-" + MAX_SERVINGS + "): ", 1, MAX_SERVINGS);
+            sandwich.addTopping(new Topping(name, servings));
+        }
+    }
+
+    Drink buildDrink() {
+        List<String> sizes = new ArrayList<>();
+        for (DrinkSize d : DrinkSize.values()) sizes.add(d + " (" + Money.format(d.getPrice()) + ")");
+        DrinkSize size = DrinkSize.values()[readIndex("Choose a drink size:", sizes)];
+        String flavor = readChoice("Choose a drink:", Menu.drinkFlavors());
+        return new Drink(size, flavor);
+    }
+
+    /** Returns true when the order is finished, false to go back and keep editing. */
+    boolean checkout(Order order) {
+        if (order.isEmpty()) {
+            out.println("Your order is empty. Add something first.");
+            return false;
+        }
+        out.println();
+        out.println("===== Checkout =====");
+        out.print(order);
+        if (!readYesNo("Confirm and place this order? (yes/no): ")) {
+            out.println("No problem. Back to your order.");
+            return false;
+        }
+        try {
+            Path file = receipt.save(order);
+            out.println("Receipt saved as: " + file);
+        } catch (IOException e) {
+            out.println("Your order is placed, but the receipt could not be saved: " + e.getMessage());
+        }
+        out.println("Thank you! Your order has been placed.");
+        return true;
+    }
+
+    // ---------- input helpers ----------
+
+    private String readLine(String prompt) {
+        out.print(prompt);
+        if (!in.hasNextLine()) throw new InputClosed();
+        return in.nextLine().trim();
+    }
+
+    int readInt(String prompt, int min, int max) {
+        while (true) {
+            String line = readLine(prompt);
+            try {
+                int value = Integer.parseInt(line);
+                if (value >= min && value <= max) return value;
+            } catch (NumberFormatException e) {
+                // fall through to the message below
+            }
+            out.println("Please enter a number from " + min + " to " + max + ".");
+        }
+    }
+
+    boolean readYesNo(String prompt) {
+        while (true) {
+            String line = readLine(prompt).toLowerCase();
+            if (line.equals("yes") || line.equals("y")) return true;
+            if (line.equals("no") || line.equals("n")) return false;
+            out.println("Please answer yes or no.");
+        }
+    }
+
+    /** Shows a numbered list and returns the chosen index. Accepts the number or the name. */
+    private int readIndex(String title, List<String> options) {
+        out.println();
+        out.println(title);
+        for (int i = 0; i < options.size(); i++) {
+            out.println((i + 1) + ") " + options.get(i));
+        }
+        while (true) {
+            String line = readLine("Select: ");
+            int index = indexOf(options, line);
+            if (index >= 0) return index;
+            out.println("Please choose 1 to " + options.size() + ".");
+        }
+    }
+
+    private String readChoice(String title, List<String> options) {
+        return options.get(readIndex(title, options));
+    }
+
+    private List<String> readMultiChoice(String title, List<String> options) {
+        out.println();
+        out.println(title);
+        for (int i = 0; i < options.size(); i++) {
+            out.println((i + 1) + ") " + options.get(i));
+        }
+        while (true) {
+            String line = readLine("Toppings: ");
+            List<String> chosen = new ArrayList<>();
+            List<String> unknown = new ArrayList<>();
+            if (!line.isEmpty() && !line.equalsIgnoreCase("none") && !line.equalsIgnoreCase("done")) {
+                for (String token : line.split(",")) {
+                    if (token.isBlank()) continue;
+                    int index = indexOf(options, token);
+                    if (index < 0) unknown.add(token.trim());
+                    else if (!chosen.contains(options.get(index))) chosen.add(options.get(index));
+                }
+            }
+            if (unknown.isEmpty()) return chosen;
+            out.println("Not on the menu: " + String.join(", ", unknown) + ". Please try again.");
+        }
+    }
+
+    /** Matches input to an option by its 1-based number or its name (case-insensitive). */
+    private static int indexOf(List<String> options, String input) {
+        String text = input.trim();
+        try {
+            int n = Integer.parseInt(text);
+            return (n >= 1 && n <= options.size()) ? n - 1 : -1;
+        } catch (NumberFormatException e) {
+            String wanted = Menu.normalize(text);
+            for (int i = 0; i < options.size(); i++) {
+                String option = Menu.normalize(options.get(i));
+                // match "8"" as well as "8"" ($7.00)" style labels
+                if (option.equals(wanted) || option.startsWith(wanted + " (")) return i;
+            }
+            return -1;
+        }
+    }
+}

@@ -1,62 +1,59 @@
 package com.pluralsight;
 
-import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
-public class Menu {
+/**
+ * The single source of truth for what can be ordered.
+ * Every user choice is checked against this menu, so unknown items can't slip through for free.
+ */
+public final class Menu {
+    private Menu() { }
 
-    // Available sandwich sizes
-    public static List<Integer> getSandwichSizes() {
-        return Arrays.asList(4, 8, 12);
+    private static final Map<String, ToppingCategory> TOPPINGS = new LinkedHashMap<>();
+
+    static {
+        for (String t : List.of("lettuce", "tomato", "onion", "pickles", "peppers", "cucumber", "spinach")) {
+            TOPPINGS.put(t, ToppingCategory.REGULAR);
+        }
+        for (String t : List.of("steak", "ham", "salami", "roast beef", "chicken", "bacon", "turkey")) {
+            TOPPINGS.put(t, ToppingCategory.MEAT);
+        }
+        for (String t : List.of("american", "provolone", "cheddar", "swiss")) {
+            TOPPINGS.put(t, ToppingCategory.CHEESE);
+        }
     }
 
-    // Available bread types
-    public static List<String> getBreadTypes() {
-        return Arrays.asList("white", "wheat", "rye", "wrap");
+    private static final List<String> DRINK_FLAVORS = List.of("Coke", "Sprite", "Water", "Lemonade", "Iced Tea");
+    private static final List<String> CHIP_FLAVORS = List.of("BBQ", "Sour Cream", "Jalapeño", "Regular", "Cheddar");
+
+    public static List<String> toppings(ToppingCategory category) {
+        return TOPPINGS.entrySet().stream()
+                .filter(e -> e.getValue() == category)
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
-    // Available drink sizes
-    public static List<String> getDrinkSizes() {
-        return Arrays.asList("small", "medium", "large");
+    /** Returns the category of a topping, or empty if it isn't on the menu. */
+    public static Optional<ToppingCategory> categoryOf(String toppingName) {
+        if (toppingName == null) return Optional.empty();
+        return Optional.ofNullable(TOPPINGS.get(normalize(toppingName)));
     }
 
-    // Available drink flavors
-    public static List<String> getDrinkFlavors() {
-        return Arrays.asList("Coke", "Sprite", "Water", "Lemonade", "Iced Tea");
+    public static List<String> drinkFlavors() { return DRINK_FLAVORS; }
+
+    public static List<String> chipFlavors() { return CHIP_FLAVORS; }
+
+    /** Finds the menu spelling of a flavor, ignoring case and extra spaces. */
+    public static Optional<String> match(List<String> options, String input) {
+        if (input == null) return Optional.empty();
+        String wanted = normalize(input);
+        return options.stream().filter(o -> normalize(o).equals(wanted)).findFirst();
     }
 
-    // Available chip flavors
-    public static List<String> getChipFlavors() {
-        return Arrays.asList("BBQ", "Sour Cream", "Jalapeño", "Regular", "Cheddar");
-    }
-
-    // Available regular toppings
-    public static List<String> getRegularToppings() {
-        return Arrays.asList("lettuce", "tomato", "onion", "pickles", "peppers", "cucumber", "spinach");
-    }
-
-    // Available premium toppings
-    public static List<String> getPremiumToppings() {
-        return Arrays.asList("turkey", "ham", "roast beef", "chicken", "bacon", "cheddar", "swiss", "provolone");
-    }
-
-    // Optional: display options to user
-    public static void showDrinkMenu() {
-        System.out.println("Available Drink Sizes: " + getDrinkSizes());
-        System.out.println("Available Flavors: " + getDrinkFlavors());
-    }
-
-    public static void showChipMenu() {
-        System.out.println("Available Chip Flavors: " + getChipFlavors());
-    }
-
-    public static void showBreadMenu() {
-        System.out.println("Available Breads: " + getBreadTypes());
-    }
-
-    public static void showToppingsMenu() {
-        System.out.println("Regular Toppings: " + getRegularToppings());
-        System.out.println("Premium Toppings: " + getPremiumToppings());
+    static String normalize(String s) {
+        return s.trim().replaceAll("\\s+", " ").toLowerCase();
     }
 }
-

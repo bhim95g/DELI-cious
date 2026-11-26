@@ -1,43 +1,41 @@
 package com.pluralsight;
 
-
+/** A topping on a sandwich. Only toppings on the {@link Menu} can be created. */
 public class Topping {
-    private String name;        // Name of the topping (e.g., "ham")
-    private boolean isPremium;  // True if premium (meats, cheeses), false if regular
-    private int quantity;       // How many servings
+    private final String name;
+    private final ToppingCategory category;
+    private int quantity;
 
-    public Topping(String name, boolean isPremium, int quantity) {
-        this.name = name;
-        this.isPremium = isPremium;
+    public Topping(String name, int quantity) {
+        this.category = Menu.categoryOf(name)
+                .orElseThrow(() -> new IllegalArgumentException("Not on the menu: " + name));
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Quantity must be at least 1");
+        }
+        if (category == ToppingCategory.REGULAR && quantity != 1) {
+            throw new IllegalArgumentException("Regular toppings come in one serving");
+        }
+        this.name = Menu.normalize(name);
         this.quantity = quantity;
     }
 
-    // Getters and setters
-    public String getName() {
-        return name;
-    }
-    public void setName(String name) {
-        this.name = name;
+    public Topping(String name) {
+        this(name, 1);
     }
 
-    public boolean isPremium() {
-        return isPremium;
-    }
-    public void setPremium(boolean premium) {
-        isPremium = premium;
+    public String getName() { return name; }
+    public ToppingCategory getCategory() { return category; }
+    public boolean isPremium() { return category.isPremium(); }
+    public int getQuantity() { return quantity; }
+
+    void addServings(int extra) {
+        if (extra < 1) throw new IllegalArgumentException("Must add at least 1 serving");
+        if (!isPremium()) throw new IllegalArgumentException("Regular toppings come in one serving");
+        quantity += extra;
     }
 
-    public int getQuantity() {
-        return quantity;
-    }
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
-    }
-
-    // Optional: override toString for display
     @Override
     public String toString() {
         return name + (quantity > 1 ? " x" + quantity : "");
     }
 }
-

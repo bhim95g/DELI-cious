@@ -1,34 +1,22 @@
 package com.pluralsight;
 
+import java.math.BigDecimal;
+
 public class Chips {
-    private String flavor;
-    private double price = 1.50;
+    public static final BigDecimal PRICE = new BigDecimal("1.50");
 
-    //Constructor
+    private final String flavor;
+
     public Chips(String flavor) {
-        this.flavor = flavor;
-
+        this.flavor = Menu.match(Menu.chipFlavors(), flavor)
+                .orElseThrow(() -> new IllegalArgumentException("Not on the menu: " + flavor));
     }
 
-    //Getters and Setters
-    public String getFlavor() {
-        return flavor;
-    }
-
-    public void setFlavor(String flavor) {
-        this.flavor = flavor;
-    }
-
-    public double getPrice() {
-        return price;
-    }
-
-    public void setPrice(double price) {
-        this.price = price;
-    }
+    public String getFlavor() { return flavor; }
+    public BigDecimal getPrice() { return PRICE; }
 
     @Override
     public String toString() {
-        return flavor + " chips ($" + String.format("%.2f", price) + ")";
+        return flavor + " chips - " + Money.format(getPrice());
     }
 }

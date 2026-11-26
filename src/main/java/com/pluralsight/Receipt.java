@@ -1,31 +1,49 @@
 package com.pluralsight;
 
-import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+/** Formats receipts and saves each one to its own file. */
 public class Receipt {
-    public void printReceipt(Order order) {
-        // Create the "receipts" folder if it doesn't exist
-        File folder = new File("receipts");
-        if (!folder.exists()) {
-            folder.mkdir();
-        }
+    private static final DateTimeFormatter FILE_NAME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final DateTimeFormatter PRINTED = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a");
 
-        // Create filename using current date & time
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
-        String fileName = "receipts/" + timestamp + ".txt";
+    private final Path folder;
 
-        // Write the receipt
-        try (FileWriter writer = new FileWriter(fileName)) {
-            writer.write("====== Deli-cious Receipt ======\n\n");
-            writer.write(order.toString()); // relies on Order having a good toString()
-            writer.write("\nThank you for your order!\n");
-            System.out.println("Receipt saved as: " + fileName);
-        } catch (IOException e) {
-            System.out.println("Error saving receipt: " + e.getMessage());
+    public Receipt(Path folder) {
+        this.folder = folder;
+    }
+
+    public static String format(Order order, LocalDateTime time) {
+        return "====== DELI-cious Receipt ======\n"
+                + time.format(PRINTED) + "\n\n"
+                + order
+                + "\nThank you for your order!\n";
+    }
+
+    public Path save(Order order) throws IOException {
+        return save(order, LocalDateTime.now());
+    }
+
+    /** Saves the receipt. Two orders in the same second get separate files instead of overwriting. */
+    public Path save(Order order, LocalDateTime time) throws IOException {
+        Files.createDirectories(folder);
+        String base = time.format(FILE_NAME);
+        String text = format(order, time);
+        for (int n = 0; ; n++) {
+            Path file = folder.resolve(n == 0 ? base + ".txt" : base + "-" + n + ".txt");
+            try {
+                // CREATE_NEW fails if the file exists, so we never overwrite an earlier receipt
+                return Files.writeString(file, text, StandardCharsets.UTF_8,
+                        java.nio.file.StandardOpenOption.CREATE_NEW);
+            } catch (FileAlreadyExistsException e) {
+                // try the next suffix
+            }
         }
     }
 }
